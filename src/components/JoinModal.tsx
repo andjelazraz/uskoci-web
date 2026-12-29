@@ -1,41 +1,51 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { X, CheckCircle2, MapPin, Clock, Wallet } from 'lucide-react';
-import { formatPrice, type Listing, type Signup } from '@/data';
+import { formatPrice, type Listing } from '@/data';
+import { useAuth } from '@/context/AuthContext';
+import { createApplication } from '@/lib/api';
 
 interface JoinModalProps {
   listing: Listing | null;
   onClose: () => void;
-  onJoined: (signup: Signup) => void;
+  onJoined: () => void;
+  onNeedAuth: () => void;
 }
 
-export default function JoinModal({ listing, onClose, onJoined }: JoinModalProps) {
+export default function JoinModal({ listing, onClose, onJoined, onNeedAuth }: JoinModalProps) {
+  const { user } = useAuth();
   const [name, setName] = useState('');
   const [message, setMessage] = useState('');
   const [done, setDone] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [loading, setLoading] = useState(false);
 
   useEffect(() => {
-    setName('');
+    setName(user?.fullName ?? '');
     setMessage('');
     setDone(false);
-  }, [listing]);
+    setError(null);
+  }, [listing, user]);
 
   if (!listing) return null;
 
-  const handleSubmit = (e: FormEvent) => {
+  const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
+    setError(null);
+    if (!user) {
+      onNeedAuth();
+      return;
+    }
     if (!name.trim() || !message.trim()) return;
-    setDone(true);
-    onJoined({
-      id: Date.now(),
-      listingTitle: listing.title,
-      listingAuthor: listing.author,
-      avatarColor: listing.avatarColor,
-      message: message.trim(),
-      senderName: name.trim(),
-      priceLabel: formatPrice(listing),
-      time: 'sada',
-      status: 'Čeka se odgovor',
-    });
+    setLoading(true);
+    try {
+      await createApplication(user.id, listing, name.trim(), message.trim());
+      setDone(true);
+      onJoined();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Prijava nije uspela. Probaj ponovo.');
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
@@ -134,12 +144,20 @@ export default function JoinModal({ listing, onClose, onJoined }: JoinModalProps
                 className="w-full resize-none rounded-xl border border-neutral-200 px-3.5 py-2.5 text-sm outline-none transition-colors placeholder:text-neutral-400 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100"
               />
             </div>
+
+            {error && (
+              <p className="rounded-xl bg-rose-50 px-3.5 py-2.5 text-xs font-medium text-rose-600">
+                {error}
+              </p>
+            )}
+
             <button
               type="submit"
-              disabled={!name.trim() || !message.trim()}
+              disabled={loading || !name.trim() || !message.trim()}
               className="w-full rounded-full bg-emerald-600 py-3 text-sm font-semibold text-white shadow-sm transition-all active:scale-[0.98] hover:bg-emerald-700 disabled:cursor-not-allowed disabled:bg-neutral-300 disabled:shadow-none"
             >
-              Prijavi se — {formatPrice(listing)}
+              {loading ? 'Šaljem...' : user ? 'Prijavi se' : 'Prijavi se (potrebna prijava)'} —{' '}
+              {formatPrice(listing)}
             </button>
           </form>
         )}

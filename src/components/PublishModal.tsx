@@ -7,6 +7,8 @@ import {
   type Listing,
   type PriceType,
 } from '@/data';
+import { useAuth } from '@/context/AuthContext';
+import { createListing } from '@/lib/api';
 
 interface PublishModalProps {
   onClose: () => void;
@@ -19,6 +21,7 @@ const inputClass =
 const FLEXIBLE_PRICE_CATEGORIES: CategoryId[] = ['sport', 'termin', 'kviz'];
 
 export default function PublishModal({ onClose, onPublish }: PublishModalProps) {
+  const { user } = useAuth();
   const [category, setCategory] = useState<CategoryId>('sport');
   const [title, setTitle] = useState('');
   const [time, setTime] = useState('');
@@ -27,6 +30,8 @@ export default function PublishModal({ onClose, onPublish }: PublishModalProps) 
   const [price, setPrice] = useState('');
   const [priceFrom, setPriceFrom] = useState('');
   const [priceTo, setPriceTo] = useState('');
+  const [error, setError] = useState<string | null>(null);
+  const [loading, setLoading] = useState(false);
 
   const allowsFlexiblePrice = FLEXIBLE_PRICE_CATEGORIES.includes(category);
 
@@ -43,10 +48,12 @@ export default function PublishModal({ onClose, onPublish }: PublishModalProps) 
     return d.toISOString().slice(0, 16);
   };
 
-  const handleSubmit = (e: FormEvent) => {
+  const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
+    setError(null);
     const eventDate = new Date(time);
     if (
+      !user ||
       !title.trim() ||
       !location.trim() ||
       isNaN(eventDate.getTime()) ||
@@ -57,47 +64,28 @@ export default function PublishModal({ onClose, onPublish }: PublishModalProps) 
     if (priceType === 'fiksna' && !price) return;
     if (priceType === 'oddo' && (!priceFrom || !priceTo)) return;
 
-    const colors: Record<string, string> = {
-      sport: 'bg-emerald-600',
-      termin: 'bg-sky-600',
-      kviz: 'bg-amber-500',
-      karte: 'bg-rose-500',
-    };
-
-    const dateLabel = eventDate.toLocaleDateString('sr-RS', {
-      weekday: 'short',
-      day: 'numeric',
-      month: 'numeric',
-    });
-    const timeLabel = `${dateLabel} u ${eventDate.toLocaleTimeString('sr-RS', {
-      hour: '2-digit',
-      minute: '2-digit',
-    })}h`;
-
-    const listing: Listing = {
-      id: Date.now(),
-      category: category as Exclude<CategoryId, 'sve'>,
-      title: title.trim(),
-      location: location.trim(),
-      time: timeLabel,
-      price: priceType === 'fiksna' ? Number(price) : Number(priceFrom || priceTo || 0),
-      priceType,
-      priceFrom: priceType === 'oddo' ? Number(priceFrom) : undefined,
-      priceTo: priceType === 'oddo' ? Number(priceTo) : undefined,
-      eventDate: eventDate.toISOString(),
-      author: 'Ti',
-      avatarColor: colors[category] ?? 'bg-emerald-600',
-      type:
-        category === 'sport'
-          ? { kind: 'sport', level: 'Rekreativni', slotsLeft: 1 }
-          : category === 'termin'
-            ? { kind: 'termin', venue: location.trim() }
-            : category === 'kviz'
-              ? { kind: 'kviz', teamSize: 2 }
-              : { kind: 'karte', ticketCount: 2 },
-      description: `Objavio/la si: "${title.trim()}" u ${location.trim()}, ${timeLabel}.`,
-    };
-    onPublish(listing);
+    setLoading(true);
+    try {
+      const published = await createListing(user.id, user.fullName, {
+        category: category as Exclude<CategoryId, 'sve'>,
+        title: title.trim(),
+        description: title.trim() + ' — ' + location.trim() + ', ' + eventDate.toLocaleString('sr-RS'),
+        location: location.trim(),
+        city: user.city || 'Novi Sad',
+        eventDate: eventDate.toISOString(),
+        priceType,
+        price: Number(price || priceFrom || 0),
+        priceFrom: priceType === 'oddo' ? Number(priceFrom) : undefined,
+        priceTo: priceType === 'oddo' ? Number(priceTo) : undefined,
+        spotsTotal: category === 'kviz' ? 2 : 1,
+        skillLevel: category === 'sport' ? 'Rekreativni' : '',
+      });
+      onPublish(published);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Objavljivanje nije uspelo. Probaj ponovo.');
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
@@ -295,11 +283,18 @@ export default function PublishModal({ onClose, onPublish }: PublishModalProps) 
             </p>
           )}
 
+          {error && (
+            <p className="rounded-xl bg-rose-50 px-3.5 py-2.5 text-xs font-medium text-rose-600">
+              {error}
+            </p>
+          )}
+
           <button
             type="submit"
-            className="w-full rounded-full bg-emerald-600 py-3 text-sm font-semibold text-white shadow-sm transition-all active:scale-[0.98] hover:bg-emerald-700"
+            disabled={loading}
+            className="w-full rounded-full bg-emerald-600 py-3 text-sm font-semibold text-white shadow-sm transition-all active:scale-[0.98] hover:bg-emerald-700 disabled:cursor-not-allowed disabled:bg-neutral-300"
           >
-            Objavi
+            {loading ? 'Objavljujem...' : 'Objavi'}
           </button>
         </form>
       </div>
