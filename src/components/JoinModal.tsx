@@ -1,41 +1,43 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { X, CheckCircle2, MapPin, Clock, Wallet } from 'lucide-react';
-import { formatPrice, type Listing, type Signup } from '@/data';
+import { formatPrice, type Listing } from '@/data';
 
 interface JoinModalProps {
   listing: Listing | null;
+  defaultName?: string;
   onClose: () => void;
-  onJoined: (signup: Signup) => void;
+  onJoined: (listing: Listing, senderName: string, message: string) => Promise<boolean>;
 }
 
-export default function JoinModal({ listing, onClose, onJoined }: JoinModalProps) {
-  const [name, setName] = useState('');
+export default function JoinModal({
+  listing,
+  defaultName = '',
+  onClose,
+  onJoined,
+}: JoinModalProps) {
+  const [name, setName] = useState(defaultName);
   const [message, setMessage] = useState('');
+  const [submitting, setSubmitting] = useState(false);
   const [done, setDone] = useState(false);
 
   useEffect(() => {
-    setName('');
+    setName(defaultName);
     setMessage('');
     setDone(false);
-  }, [listing]);
+    setSubmitting(false);
+  }, [listing, defaultName]);
 
   if (!listing) return null;
 
-  const handleSubmit = (e: FormEvent) => {
+  const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
-    if (!name.trim() || !message.trim()) return;
-    setDone(true);
-    onJoined({
-      id: Date.now(),
-      listingTitle: listing.title,
-      listingAuthor: listing.author,
-      avatarColor: listing.avatarColor,
-      message: message.trim(),
-      senderName: name.trim(),
-      priceLabel: formatPrice(listing),
-      time: 'sada',
-      status: 'Čeka se odgovor',
-    });
+    if (!name.trim() || !message.trim() || submitting) return;
+    setSubmitting(true);
+    const ok = await onJoined(listing, name.trim(), message.trim());
+    setSubmitting(false);
+    if (ok) {
+      setDone(true);
+    }
   };
 
   return (
@@ -90,7 +92,7 @@ export default function JoinModal({ listing, onClose, onJoined }: JoinModalProps
             <CheckCircle2 className="h-10 w-10 text-emerald-600" />
             <p className="mt-2 text-base font-bold text-emerald-800">Uspešno prijavljen!</p>
             <p className="mt-1 text-sm text-emerald-700">
-              {listing.author} će te uskoro kontaktirati.
+              Prijava je sačuvana u tabu Poruke. {listing.author} će ti odgovoriti.
             </p>
             <button
               onClick={onClose}
@@ -136,10 +138,10 @@ export default function JoinModal({ listing, onClose, onJoined }: JoinModalProps
             </div>
             <button
               type="submit"
-              disabled={!name.trim() || !message.trim()}
+              disabled={!name.trim() || !message.trim() || submitting}
               className="w-full rounded-full bg-emerald-600 py-3 text-sm font-semibold text-white shadow-sm transition-all active:scale-[0.98] hover:bg-emerald-700 disabled:cursor-not-allowed disabled:bg-neutral-300 disabled:shadow-none"
             >
-              Prijavi se — {formatPrice(listing)}
+              {submitting ? 'Slanje...' : `Prijavi se — ${formatPrice(listing)}`}
             </button>
           </form>
         )}

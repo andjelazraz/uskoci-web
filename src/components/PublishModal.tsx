@@ -1,16 +1,28 @@
 import { useState, type FormEvent } from 'react';
-import { X, MapPin, Clock, Wallet, Type, Tag, CalendarDays } from 'lucide-react';
+import { X, MapPin, Wallet, Type, Tag, CalendarDays } from 'lucide-react';
 import {
   CATEGORIES,
   PRICE_TYPES,
   type CategoryId,
-  type Listing,
   type PriceType,
 } from '@/data';
 
+export interface NewListingPayload {
+  category: Exclude<CategoryId, 'sve'>;
+  title: string;
+  description: string;
+  location: string;
+  city: string;
+  eventDate: string;
+  priceType: PriceType;
+  priceMin: number;
+  priceMax?: number;
+}
+
 interface PublishModalProps {
+  city: string;
   onClose: () => void;
-  onPublish: (listing: Listing) => void;
+  onPublish: (payload: NewListingPayload) => Promise<boolean>;
 }
 
 const inputClass =
@@ -18,15 +30,17 @@ const inputClass =
 
 const FLEXIBLE_PRICE_CATEGORIES: CategoryId[] = ['sport', 'termin', 'kviz'];
 
-export default function PublishModal({ onClose, onPublish }: PublishModalProps) {
+export default function PublishModal({ city, onClose, onPublish }: PublishModalProps) {
   const [category, setCategory] = useState<CategoryId>('sport');
   const [title, setTitle] = useState('');
+  const [description, setDescription] = useState('');
   const [time, setTime] = useState('');
   const [location, setLocation] = useState('');
   const [priceType, setPriceType] = useState<PriceType>('fiksna');
   const [price, setPrice] = useState('');
   const [priceFrom, setPriceFrom] = useState('');
   const [priceTo, setPriceTo] = useState('');
+  const [submitting, setSubmitting] = useState(false);
 
   const allowsFlexiblePrice = FLEXIBLE_PRICE_CATEGORIES.includes(category);
 
@@ -43,7 +57,7 @@ export default function PublishModal({ onClose, onPublish }: PublishModalProps) 
     return d.toISOString().slice(0, 16);
   };
 
-  const handleSubmit = (e: FormEvent) => {
+  const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
     const eventDate = new Date(time);
     if (
@@ -57,47 +71,26 @@ export default function PublishModal({ onClose, onPublish }: PublishModalProps) 
     if (priceType === 'fiksna' && !price) return;
     if (priceType === 'oddo' && (!priceFrom || !priceTo)) return;
 
-    const colors: Record<string, string> = {
-      sport: 'bg-emerald-600',
-      termin: 'bg-sky-600',
-      kviz: 'bg-amber-500',
-      karte: 'bg-rose-500',
-    };
-
-    const dateLabel = eventDate.toLocaleDateString('sr-RS', {
-      weekday: 'short',
-      day: 'numeric',
-      month: 'numeric',
-    });
-    const timeLabel = `${dateLabel} u ${eventDate.toLocaleTimeString('sr-RS', {
-      hour: '2-digit',
-      minute: '2-digit',
-    })}h`;
-
-    const listing: Listing = {
-      id: Date.now(),
+    setSubmitting(true);
+    const ok = await onPublish({
       category: category as Exclude<CategoryId, 'sve'>,
       title: title.trim(),
+      description:
+        description.trim() || `${title.trim()} (${location.trim()}, ${city}).`,
       location: location.trim(),
-      time: timeLabel,
-      price: priceType === 'fiksna' ? Number(price) : Number(priceFrom || priceTo || 0),
-      priceType,
-      priceFrom: priceType === 'oddo' ? Number(priceFrom) : undefined,
-      priceTo: priceType === 'oddo' ? Number(priceTo) : undefined,
+      city,
       eventDate: eventDate.toISOString(),
-      author: 'Ti',
-      avatarColor: colors[category] ?? 'bg-emerald-600',
-      type:
-        category === 'sport'
-          ? { kind: 'sport', level: 'Rekreativni', slotsLeft: 1 }
-          : category === 'termin'
-            ? { kind: 'termin', venue: location.trim() }
-            : category === 'kviz'
-              ? { kind: 'kviz', teamSize: 2 }
-              : { kind: 'karte', ticketCount: 2 },
-      description: `Objavio/la si: "${title.trim()}" u ${location.trim()}, ${timeLabel}.`,
-    };
-    onPublish(listing);
+      priceType,
+      priceMin:
+        priceType === 'fiksna'
+          ? Number(price)
+          : priceType === 'oddo'
+          ? Number(priceFrom)
+          : 0,
+      priceMax: priceType === 'oddo' ? Number(priceTo) : undefined,
+    });
+    setSubmitting(false);
+    if (ok) onClose();
   };
 
   return (
@@ -110,7 +103,7 @@ export default function PublishModal({ onClose, onPublish }: PublishModalProps) 
         <div className="mx-auto mb-4 h-1 w-10 rounded-full bg-neutral-200 sm:hidden" />
 
         <div className="flex items-center justify-between">
-          <h2 className="text-lg font-bold text-neutral-900">Objavi oglas</h2>
+          <h2 className="text-lg font-bold text-neutral-900">Objavi oglas ({city})</h2>
           <button
             onClick={onClose}
             className="rounded-full p-1.5 text-neutral-400 transition-colors hover:bg-neutral-100 hover:text-neutral-600"
@@ -160,6 +153,23 @@ export default function PublishModal({ onClose, onPublish }: PublishModalProps) 
               placeholder="npr. Fali 1 za fudbal večeras"
               required
               className={inputClass}
+            />
+          </div>
+
+          <div>
+            <label
+              htmlFor="pub-desc"
+              className="mb-1 block text-xs font-semibold text-neutral-600"
+            >
+              Kratak opis (opciono)
+            </label>
+            <textarea
+              id="pub-desc"
+              value={description}
+              onChange={(e) => setDescription(e.target.value)}
+              placeholder="npr. Rekreativni nivo, ponesite patike..."
+              rows={2}
+              className={`${inputClass} resize-none`}
             />
           </div>
 
@@ -264,7 +274,7 @@ export default function PublishModal({ onClose, onPublish }: PublishModalProps) 
                   value={priceFrom}
                   onChange={(e) => setPriceFrom(e.target.value.replace(/\D/g, ''))}
                   inputMode="numeric"
-                  placeholder="npr. 1.000"
+                  placeholder="npr. 1000"
                   required
                   className={inputClass}
                 />
@@ -281,7 +291,7 @@ export default function PublishModal({ onClose, onPublish }: PublishModalProps) 
                   value={priceTo}
                   onChange={(e) => setPriceTo(e.target.value.replace(/\D/g, ''))}
                   inputMode="numeric"
-                  placeholder="npr. 1.500"
+                  placeholder="npr. 1500"
                   required
                   className={inputClass}
                 />
@@ -297,9 +307,10 @@ export default function PublishModal({ onClose, onPublish }: PublishModalProps) 
 
           <button
             type="submit"
-            className="w-full rounded-full bg-emerald-600 py-3 text-sm font-semibold text-white shadow-sm transition-all active:scale-[0.98] hover:bg-emerald-700"
+            disabled={submitting}
+            className="w-full rounded-full bg-emerald-600 py-3 text-sm font-semibold text-white shadow-sm transition-all active:scale-[0.98] hover:bg-emerald-700 disabled:bg-neutral-300"
           >
-            Objavi
+            {submitting ? 'Objavljivanje...' : 'Objavi'}
           </button>
         </form>
       </div>

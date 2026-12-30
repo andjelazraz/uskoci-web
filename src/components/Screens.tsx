@@ -2,12 +2,13 @@ import { useState } from 'react';
 import {
   Search as SearchIcon,
   MessageCircle,
-  User,
   Bell,
   Sparkles,
   SlidersHorizontal,
   X,
   Star,
+  LogOut,
+  LogIn,
 } from 'lucide-react';
 import { formatPrice, type Listing, type Review, type Signup } from '@/data';
 import { averageStars, Stars } from '@/components/UserProfileModal';
@@ -74,134 +75,168 @@ export function SearchScreen({ listings, onOpen }: SearchScreenProps) {
   );
 }
 
-const mockChats = [
-  {
-    id: 1,
-    name: 'Marko V.',
-    last: 'Vidimo se u 19h, donesi reket ako imaš!',
-    time: '12:40',
-    color: 'bg-emerald-600',
-  },
-  {
-    id: 2,
-    name: 'Salon "Prestige"',
-    last: 'Termin u 14:30 je tvoj. Dođite 5 min ranije.',
-    time: '11:05',
-    color: 'bg-sky-600',
-  },
-  {
-    id: 3,
-    name: 'Jovana S.',
-    last: 'Super! Rezervisali smo mesto za tebe u timu.',
-    time: 'juče',
-    color: 'bg-amber-500',
-  },
-];
-
 interface MessagesScreenProps {
   signups: Signup[];
-  onRate: (name: string, avatarColor: string) => void;
+  currentUserName?: string;
+  onRate: (name: string, userId: string | null | undefined, avatarColor: string) => void;
 }
 
-export function MessagesScreen({ signups, onRate }: MessagesScreenProps) {
-  const rated = new Set<string>();
+export function MessagesScreen({
+  signups,
+  currentUserName,
+  onRate,
+}: MessagesScreenProps) {
+  const sent = signups.filter((s) => !s.isIncoming);
+  const incoming = signups.filter((s) => s.isIncoming);
+
+  if (signups.length === 0) {
+    return (
+      <div className="rounded-2xl bg-white p-8 text-center shadow-sm ring-1 ring-neutral-200/70">
+        <MessageCircle className="mx-auto h-8 w-8 text-neutral-300" />
+        <p className="mt-3 text-sm font-semibold text-neutral-700">Još nema poruka</p>
+        <p className="mt-1 text-xs text-neutral-500">
+          Kada klikneš "Uskoči" na neki oglas ili se neko prijavi na tvoj, ovde ćeš videti dogovore.
+        </p>
+      </div>
+    );
+  }
+
   return (
-    <div className="space-y-2">
-      {signups.length > 0 && (
-        <div className="space-y-3 pb-2">
-          <p className="px-1 text-xs font-semibold uppercase tracking-wide text-neutral-400">
-            Moje prijave
+    <div className="space-y-4">
+      {incoming.length > 0 && (
+        <div className="space-y-2.5">
+          <p className="px-1 text-xs font-semibold uppercase tracking-wide text-emerald-700">
+            Prijave za tvoje oglase
           </p>
-          {signups.map((s) => {
-            const canRate = !rated.has(s.listingAuthor);
-            rated.add(s.listingAuthor);
-            return (
-              <div
-                key={s.id}
-                className="rounded-2xl bg-white p-4 shadow-sm ring-1 ring-neutral-200/70"
-              >
-                <div className="flex items-start justify-between gap-3">
-                  <div className="min-w-0">
-                    <p className="truncate text-sm font-semibold text-neutral-900">
-                      {s.listingTitle}
-                    </p>
-                    <p className="mt-0.5 text-xs text-neutral-500">
-                      Objavio/la: {s.listingAuthor} · {s.priceLabel}
-                    </p>
-                  </div>
-                  <span className="shrink-0 rounded-full bg-amber-100 px-2.5 py-1 text-[10px] font-semibold text-amber-700">
-                    Poslato · Čeka se odgovor
-                  </span>
+          {incoming.map((s) => (
+            <div
+              key={s.id}
+              className="rounded-2xl bg-white p-4 shadow-sm ring-1 ring-emerald-200/80"
+            >
+              <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <p className="truncate text-sm font-semibold text-neutral-900">
+                    {s.listingTitle}
+                  </p>
+                  <p className="mt-0.5 text-xs text-neutral-500">
+                    Prijavio se: {s.senderName} · {s.time}
+                  </p>
                 </div>
-                <div className="mt-3 flex items-start gap-2.5 rounded-xl bg-neutral-50 p-3">
-                  <span
-                    className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[11px] font-semibold text-white ${s.avatarColor}`}
-                  >
-                    {s.senderName.charAt(0)}
-                  </span>
-                  <div className="min-w-0">
-                    <p className="text-[11px] font-semibold text-neutral-600">
-                      {s.senderName} · {s.time}
-                    </p>
-                    <p className="mt-0.5 text-xs leading-relaxed text-neutral-600">
-                      {s.message}
-                    </p>
-                  </div>
-                </div>
-                {canRate && s.listingAuthor !== 'Ti' && (
-                  <button
-                    onClick={() => onRate(s.listingAuthor, s.avatarColor)}
-                    className="mt-3 flex w-full items-center justify-center gap-1.5 rounded-full bg-neutral-100 py-2 text-xs font-semibold text-neutral-700 transition-colors hover:bg-neutral-200"
-                  >
-                    <Star className="h-3.5 w-3.5 text-amber-500" /> Oceni korisnika
-                  </button>
-                )}
+                <span className="shrink-0 rounded-full bg-emerald-100 px-2.5 py-1 text-[10px] font-semibold text-emerald-700">
+                  Nova prijava
+                </span>
               </div>
-            );
-          })}
+              <p className="mt-2.5 rounded-xl bg-neutral-50 p-3 text-xs leading-relaxed text-neutral-700">
+                {s.message}
+              </p>
+            </div>
+          ))}
         </div>
       )}
-      {mockChats.map((c) => (
-        <div
-          key={c.id}
-          className="flex items-center gap-3 rounded-2xl bg-white p-3.5 shadow-sm ring-1 ring-neutral-200/70"
-        >
-          <span
-            className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-base font-semibold text-white ${c.color}`}
-          >
-            {c.name.charAt(0)}
-          </span>
-          <div className="min-w-0 flex-1">
-            <div className="flex items-center justify-between gap-2">
-              <p className="truncate text-sm font-semibold text-neutral-900">{c.name}</p>
-              <span className="shrink-0 text-[11px] text-neutral-400">{c.time}</span>
+
+      {sent.length > 0 && (
+        <div className="space-y-2.5">
+          <p className="px-1 text-xs font-semibold uppercase tracking-wide text-neutral-400">
+            Moje poslate prijave
+          </p>
+          {sent.map((s) => (
+            <div
+              key={s.id}
+              className="rounded-2xl bg-white p-4 shadow-sm ring-1 ring-neutral-200/70"
+            >
+              <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <p className="truncate text-sm font-semibold text-neutral-900">
+                    {s.listingTitle}
+                  </p>
+                  <p className="mt-0.5 text-xs text-neutral-500">
+                    Objavio/la: {s.listingAuthor} · {s.priceLabel}
+                  </p>
+                </div>
+                <span className="shrink-0 rounded-full bg-amber-100 px-2.5 py-1 text-[10px] font-semibold text-amber-700">
+                  Poslato · Čeka se odgovor
+                </span>
+              </div>
+              <div className="mt-3 flex items-start gap-2.5 rounded-xl bg-neutral-50 p-3">
+                <span
+                  className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[11px] font-semibold text-white ${s.avatarColor}`}
+                >
+                  {s.senderName.charAt(0).toUpperCase()}
+                </span>
+                <div className="min-w-0">
+                  <p className="text-[11px] font-semibold text-neutral-600">
+                    {s.senderName} · {s.time}
+                  </p>
+                  <p className="mt-0.5 text-xs leading-relaxed text-neutral-600">
+                    {s.message}
+                  </p>
+                </div>
+              </div>
+              {s.listingAuthor !== currentUserName && (
+                <button
+                  onClick={() =>
+                    onRate(s.listingAuthor, s.listingOwnerId, s.avatarColor)
+                  }
+                  className="mt-3 flex w-full items-center justify-center gap-1.5 rounded-full bg-neutral-100 py-2 text-xs font-semibold text-neutral-700 transition-colors hover:bg-neutral-200"
+                >
+                  <Star className="h-3.5 w-3.5 text-amber-500" /> Oceni korisnika
+                </button>
+              )}
             </div>
-            <p className="mt-0.5 truncate text-xs text-neutral-500">{c.last}</p>
-          </div>
-          <MessageCircle className="h-4 w-4 shrink-0 text-emerald-600" />
-        </div>
-      ))}
-      {mockChats.length === 0 && signups.length === 0 && (
-        <div className="rounded-2xl bg-white p-8 text-center shadow-sm ring-1 ring-neutral-200/70">
-          <MessageCircle className="mx-auto h-8 w-8 text-neutral-300" />
-          <p className="mt-3 text-sm font-semibold text-neutral-700">Nema poruka</p>
+          ))}
         </div>
       )}
     </div>
   );
 }
 
-export function ProfileScreen({
-  reviews,
-  onViewReviews,
-}: {
+interface ProfileScreenProps {
+  userName: string | null;
+  userEmail: string | null;
+  city: string;
+  publishedCount: number;
+  joinedCount: number;
   reviews: Review[];
   onViewReviews: () => void;
-}) {
+  onLoginClick: () => void;
+  onLogoutClick: () => void;
+}
+
+export function ProfileScreen({
+  userName,
+  userEmail,
+  city,
+  publishedCount,
+  joinedCount,
+  reviews,
+  onViewReviews,
+  onLoginClick,
+  onLogoutClick,
+}: ProfileScreenProps) {
+  if (!userName) {
+    return (
+      <div className="rounded-3xl bg-white p-6 text-center shadow-sm ring-1 ring-neutral-200/70">
+        <span className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-emerald-100 text-emerald-700">
+          <LogIn className="h-7 w-7" />
+        </span>
+        <h2 className="mt-3 text-lg font-bold text-neutral-900">Nisi ulogovan/a</h2>
+        <p className="mt-1 text-xs leading-relaxed text-neutral-500">
+          Prijavi se ili napravi besplatan nalog da bi video/la svoje oglase, prijave i ocene.
+        </p>
+        <button
+          onClick={onLoginClick}
+          className="mt-4 w-full rounded-full bg-emerald-600 py-3 text-sm font-semibold text-white shadow-sm hover:bg-emerald-700"
+        >
+          Prijava / Registracija
+        </button>
+      </div>
+    );
+  }
+
   const avg = averageStars(reviews);
   const stats = [
-    { label: 'Uskočeno', value: '7' },
-    { label: 'Objavljeno', value: '3' },
+    { label: 'Uskočeno', value: String(joinedCount) },
+    { label: 'Objavljeno', value: String(publishedCount) },
     { label: 'Ocena', value: avg > 0 ? avg.toFixed(1) : '—' },
   ];
 
@@ -209,10 +244,12 @@ export function ProfileScreen({
     <div className="space-y-4">
       <div className="rounded-3xl bg-white p-5 text-center shadow-sm ring-1 ring-neutral-200/70">
         <span className="mx-auto flex h-20 w-20 items-center justify-center rounded-full bg-emerald-600 text-2xl font-bold text-white">
-          T
+          {userName.charAt(0).toUpperCase()}
         </span>
-        <h2 className="mt-3 text-lg font-bold text-neutral-900">Tvoja ekipa</h2>
-        <p className="text-sm text-neutral-500">Novi Sad · član od decembra 2026.</p>
+        <h2 className="mt-3 text-lg font-bold text-neutral-900">{userName}</h2>
+        <p className="text-xs text-neutral-500">
+          {city} · {userEmail}
+        </p>
 
         <div className="mt-5 grid grid-cols-3 divide-x divide-neutral-100">
           {stats.map((s) => (
@@ -249,17 +286,22 @@ export function ProfileScreen({
           <Sparkles className="h-4 w-4 text-emerald-600" /> Savet
         </p>
         <p className="mt-1.5 text-xs leading-relaxed text-neutral-500">
-          Uključi obaveštenja da ne propustiš posljednje slobodne mesto u tvom gradu.
+          Budi tačan/na i jasan/na u dogovoru kako bi skupljao/la odlične recenzije.
         </p>
       </div>
+
+      <button
+        onClick={onLogoutClick}
+        className="flex w-full items-center justify-center gap-2 rounded-2xl bg-white p-3.5 text-sm font-semibold text-rose-600 shadow-sm ring-1 ring-neutral-200/70 hover:bg-rose-50"
+      >
+        <LogOut className="h-4 w-4" /> Odjavi se
+      </button>
     </div>
   );
 }
 
 const mockNotifications = [
-  { id: 1, text: 'Marko V. je prihvatio tvoju prijavu za padel!', time: '5 min' },
-  { id: 2, text: 'Novi oglas u tvom kraju: "Fali 2 za tenis".', time: '32 min' },
-  { id: 3, text: 'Termin za šišanje u 14:30 je potvrđen.', time: '1 h' },
+  { id: 1, text: 'Dobrodošli na Uskoči! Objavite ili preuzmite slobodno mesto.', time: 'sada' },
 ];
 
 export function NotificationsSheet({ onClose }: { onClose: () => void }) {

@@ -1,6 +1,6 @@
 import { useMemo, useState, type FormEvent } from 'react';
 import { X, Star, BadgeCheck, Handshake, MessageSquareQuote } from 'lucide-react';
-import { MOCK_REVIEWS, MOCK_DEALS, type Review } from '@/data';
+import { MOCK_DEALS, type Review } from '@/data';
 
 export function averageStars(reviews: Review[]): number {
   if (reviews.length === 0) return 0;
@@ -28,17 +28,20 @@ function ReviewForm({
   onSubmit,
   onCancel,
 }: {
-  onSubmit: (stars: number, text: string) => void;
+  onSubmit: (stars: number, text: string) => Promise<void>;
   onCancel: () => void;
 }) {
   const [stars, setStars] = useState(0);
   const [hover, setHover] = useState(0);
   const [text, setText] = useState('');
+  const [saving, setSaving] = useState(false);
 
-  const handleSubmit = (e: FormEvent) => {
+  const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
-    if (stars === 0 || !text.trim()) return;
-    onSubmit(stars, text.trim());
+    if (stars === 0 || !text.trim() || saving) return;
+    setSaving(true);
+    await onSubmit(stars, text.trim());
+    setSaving(false);
   };
 
   return (
@@ -83,10 +86,10 @@ function ReviewForm({
         </button>
         <button
           type="submit"
-          disabled={stars === 0 || !text.trim()}
+          disabled={stars === 0 || !text.trim() || saving}
           className="flex-1 rounded-full bg-emerald-600 py-2.5 text-sm font-semibold text-white shadow-sm transition-all active:scale-[0.98] hover:bg-emerald-700 disabled:cursor-not-allowed disabled:bg-neutral-300 disabled:shadow-none"
         >
-          Pošalji ocenu
+          {saving ? 'Slanje...' : 'Pošalji ocenu'}
         </button>
       </div>
     </form>
@@ -95,15 +98,22 @@ function ReviewForm({
 
 interface UserProfileModalProps {
   name: string;
+  userId?: string | null;
   avatarColor: string;
   isSelf?: boolean;
   reviews: Review[];
   onClose: () => void;
-  onAddReview: (name: string, review: Review) => void;
+  onAddReview: (
+    name: string,
+    userId: string | null | undefined,
+    stars: number,
+    text: string,
+  ) => Promise<boolean>;
 }
 
 export default function UserProfileModal({
   name,
+  userId,
   avatarColor,
   isSelf = false,
   reviews,
@@ -113,22 +123,11 @@ export default function UserProfileModal({
   const [showForm, setShowForm] = useState(false);
 
   const avg = useMemo(() => averageStars(reviews), [reviews]);
-  const deals = MOCK_DEALS[name] ?? Math.max(reviews.length, 1);
+  const deals = MOCK_DEALS[name] ?? reviews.length;
 
-  const handleAdd = (stars: number, text: string) => {
-    onAddReview(name, {
-      id: Date.now(),
-      reviewer: 'Ti',
-      avatarColor: 'bg-emerald-600',
-      stars,
-      date: new Date().toLocaleDateString('sr-RS', {
-        day: 'numeric',
-        month: 'long',
-        year: 'numeric',
-      }),
-      text,
-    });
-    setShowForm(false);
+  const handleAdd = async (stars: number, text: string) => {
+    const ok = await onAddReview(name, userId, stars, text);
+    if (ok) setShowForm(false);
   };
 
   return (
@@ -145,7 +144,7 @@ export default function UserProfileModal({
             <span
               className={`flex h-14 w-14 items-center justify-center rounded-full text-xl font-bold text-white ${avatarColor}`}
             >
-              {name.charAt(0)}
+              {name.charAt(0).toUpperCase()}
             </span>
             <div>
               <h2 className="text-lg font-bold leading-tight text-neutral-900">{name}</h2>
@@ -219,7 +218,7 @@ export default function UserProfileModal({
                     <span
                       className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-xs font-semibold text-white ${r.avatarColor}`}
                     >
-                      {r.reviewer.charAt(0)}
+                      {r.reviewer.charAt(0).toUpperCase()}
                     </span>
                     <div className="min-w-0 flex-1">
                       <p className="flex items-center gap-1 truncate text-xs font-semibold text-neutral-800">
